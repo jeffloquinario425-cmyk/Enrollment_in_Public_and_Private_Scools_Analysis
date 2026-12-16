@@ -1,10 +1,11 @@
+from pathlib import Path
 import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import OneHotEncoder, StandardScaler, label_binarize
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVR
@@ -15,7 +16,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     confusion_matrix, classification_report, mean_absolute_error,
-    mean_squared_error, r2_score, roc_curve, auc
+    mean_squared_error, r2_score
 )
 
 st.set_page_config(page_title="Enrollment Insights & Prediction", page_icon="🎓", layout="wide")
@@ -37,7 +38,7 @@ st.markdown("""
 <p>Explore public and private education enrollment data, compare machine-learning models, and view five-year enrollment-level forecasts.</p>
 </div>
 """, unsafe_allow_html=True)
-from pathlib import Path
+
 BASE_DIR = Path(file).resolve().parent
 DEFAULT_CSV = BASE_DIR / "enrollment_in_private_and_public.csv"
 
@@ -72,36 +73,6 @@ try:
             "Upload a CSV in the sidebar to continue."
         )
         st.stop()
-except Exception as e:
-    st.error(f"Could not read the CSV file: {e}")
-    st.stop()
-            return pd.read_csv(
-                file_source,
-                encoding=enc,
-                sep=None,
-                engine="python",
-                on_bad_lines="warn"
-            )
-        except UnicodeDecodeError:
-            continue
-    raise ValueError("Unable to decode CSV using UTF-8, CP1252, or Latin-1.")
-
-uploaded = st.sidebar.file_uploader("Upload enrollment CSV (optional)", type=["csv"])
-
-try:
-    if uploaded is not None:
-        data = load_csv(uploaded)
-    elif DEFAULT_CSV.exists():
-        data = load_csv(DEFAULT_CSV)
-    else:
-        st.warning(
-            "Default file enrollment_in_private_and_public.csv was not found next to app.py. "
-            "Upload a CSV in the sidebar to continue."
-        )
-        st.stop()
-except Exception as e:
-    st.error(f"Could not read the CSV file: {e}")
-    st.stop()
 except Exception as e:
     st.error(f"Could not read the CSV file: {e}")
     st.stop()
@@ -171,7 +142,6 @@ with tab2:
                       hover_data=["Level_Code"], title="Enrollment by Year, Type, and Level")
     st.plotly_chart(fig4, use_container_width=True)
 
-# Prepare the model data from the full valid dataset, matching the notebook's feature choices.
 model_data = data.copy()
 X = model_data[["Type_Code", "Level_Code", "Year_Code"]]
 y = model_data["Enrollment"]
@@ -183,7 +153,6 @@ except Exception as e:
     st.error(f"Unable to create Low/Medium/High classes: {e}")
     st.stop()
 
-# Keep a consistent 80/20 split for all classification algorithms.
 X_train, X_test, yc_train, yc_test = train_test_split(
     X, y_class, test_size=0.2, random_state=42, stratify=y_class
 )
@@ -214,18 +183,18 @@ metrics = pd.DataFrame(results)
 with tab3:
     st.subheader("Classification model comparison")
     st.caption("Enrollment values are grouped into Low, Medium, and High using three quantile-based groups. All classifiers use Type_Code, Level_Code, and Year_Code.")
-    st.dataframe(metrics.style.format({c:"{:.3f}" for c in ["Accuracy","Precision","Recall","F1-score"]}), use_container_width=True, hide_index=True)
+    st.dataframe(metrics.style.format({c: "{:.3f}" for c in ["Accuracy", "Precision", "Recall", "F1-score"]}), use_container_width=True, hide_index=True)
     metric_long = metrics.melt(id_vars="Model", var_name="Metric", value_name="Score")
-    st.plotly_chart(px.bar(metric_long, x="Model", y="Score", color="Metric", barmode="group", range_y=[0,1],
+    st.plotly_chart(px.bar(metric_long, x="Model", y="Score", color="Metric", barmode="group", range_y=[0, 1],
                            title="Classification Performance Comparison"), use_container_width=True)
     selected_model = st.selectbox("Choose a model to inspect", list(models.keys()))
-    cm = confusion_matrix(yc_test, predictions[selected_model], labels=["Low","Medium","High"])
-    fig_cm = px.imshow(cm, text_auto=True, x=["Low","Medium","High"], y=["Low","Medium","High"],
+    cm = confusion_matrix(yc_test, predictions[selected_model], labels=["Low", "Medium", "High"])
+    fig_cm = px.imshow(cm, text_auto=True, x=["Low", "Medium", "High"], y=["Low", "Medium", "High"],
                        color_continuous_scale="Blues", labels=dict(x="Predicted label", y="Actual label", color="Count"),
                        title=f"{selected_model} Confusion Matrix")
     st.plotly_chart(fig_cm, use_container_width=True)
-    st.markdown("**Classification report**")
-    report = classification_report(yc_test, predictions[selected_model], labels=["Low","Medium","High"], zero_division=0, output_dict=True)
+    st.markdown("Classification report")
+    report = classification_report(yc_test, predictions[selected_model], labels=["Low", "Medium", "High"], zero_division=0, output_dict=True)
     st.dataframe(pd.DataFrame(report).transpose().round(3), use_container_width=True)
 
     st.divider()
@@ -233,7 +202,7 @@ with tab3:
     st.caption("SVR predicts a numeric enrollment value. Its scores are calculated from a separate 80/20 train-test split.")
     Xr_train, Xr_test, yr_train, yr_test = train_test_split(X, y, test_size=0.2, random_state=42)
     svr = Pipeline([
-        ("prep", ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), ["Type_Code","Level_Code","Year_Code"])])),
+        ("prep", ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), ["Type_Code", "Level_Code", "Year_Code"])])),
         ("scale", StandardScaler(with_mean=False)),
         ("model", SVR(kernel="rbf", C=1e6, epsilon=0.1))
     ])
@@ -242,37 +211,40 @@ with tab3:
     mae = mean_absolute_error(yr_test, yr_pred)
     rmse = np.sqrt(mean_squared_error(yr_test, yr_pred))
     r2 = r2_score(yr_test, yr_pred)
-    a,b,c = st.columns(3)
+    a, b, c = st.columns(3)
     a.metric("MAE", f"{mae:,.2f}")
     b.metric("RMSE", f"{rmse:,.2f}")
     c.metric("R² score", f"{r2:.3f}")
-    scatter = pd.DataFrame({"Actual":yr_test, "Predicted":yr_pred})
+    scatter = pd.DataFrame({"Actual": yr_test, "Predicted": yr_pred})
     st.plotly_chart(px.scatter(scatter, x="Actual", y="Predicted", title="SVR: Predicted vs Actual Enrollment"), use_container_width=True)
 
 with tab4:
     st.subheader("Upcoming five-year enrollment-level forecast")
     st.caption("Following the notebook, future Year_Code values 10–14 are labeled 2024–2025 through 2028–2029. These are predicted categories, not exact enrollment counts.")
-    year_map = {10:"2024-2025", 11:"2025-2026", 12:"2026-2027", 13:"2027-2028", 14:"2028-2029"}
+    year_map = {10: "2024-2025", 11: "2025-2026", 12: "2026-2027", 13: "2027-2028", 14: "2028-2029"}
     available_types = sorted(model_data.Type_Code.unique())
     available_levels = sorted(model_data.Level_Code.unique())
     future = pd.DataFrame([
-        {"Type_Code":t, "Level_Code":l, "Year_Code":str(ycode)}
-        for ycode in range(10,15) for t in available_types for l in available_levels
+        {"Type_Code": t, "Level_Code": l, "Year_Code": str(ycode)}
+        for ycode in range(10, 15) for t in available_types for l in available_levels
     ])
-    future_enc = encoder.transform(future[["Type_Code","Level_Code","Year_Code"]])
-    future["Decision Tree Prediction"] = fitted["Decision Tree"].predict(future_enc.toarray() if hasattr(future_enc,"toarray") else future_enc)
-    future["Random Forest Prediction"] = fitted["Random Forest"].predict(future_enc.toarray() if hasattr(future_enc,"toarray") else future_enc)
+    future_enc = encoder.transform(future[["Type_Code", "Level_Code", "Year_Code"]])
+    future["Decision Tree Prediction"] = fitted["Decision Tree"].predict(future_enc.toarray() if hasattr(future_enc, "toarray") else future_enc)
+    future["Random Forest Prediction"] = fitted["Random Forest"].predict(future_enc.toarray() if hasattr(future_enc, "toarray") else future_enc)
     future["Academic Year"] = future.Year_Code.astype(int).map(year_map)
-    shown = future[["Academic Year","Type_Code","Level_Code","Decision Tree Prediction","Random Forest Prediction"]]
+    shown = future[["Academic Year", "Type_Code", "Level_Code", "Decision Tree Prediction", "Random Forest Prediction"]]
     st.dataframe(shown, use_container_width=True, hide_index=True)
     st.download_button("Download five-year predictions", shown.to_csv(index=False).encode("utf-8"), "five_year_enrollment_predictions.csv", "text/csv")
-    model_choice = st.radio("Forecast model", ["Decision Tree Prediction","Random Forest Prediction"], horizontal=True)
-    counts = future.groupby(["Academic Year",model_choice]).size().reset_index(name="Number of predictions")
+    model_choice = st.radio("Forecast model", ["Decision Tree Prediction", "Random Forest Prediction"], horizontal=True)
+    counts = future.groupby(["Academic Year", model_choice]).size().reset_index(name="Number of predictions")
     fig = px.bar(counts, x="Academic Year", y="Number of predictions", color=model_choice, barmode="group",
-                 category_orders={"Academic Year":list(year_map.values()), model_choice:["Low","Medium","High"]},
-                 title=f"Five-Year Forecast Distribution — {model_choice.replace(' Prediction','')}")
+                 category_orders={"Academic Year": list(year_map.values()), model_choice: ["Low", "Medium", "High"]},
+                 title=f"Five-Year Forecast Distribution — {model_choice.replace(' Prediction', '')}")
     st.plotly_chart(fig, use_container_width=True)
 
+st.sidebar.markdown("---")
+st.sidebar.caption("Project dashboard based on the uploaded notebook and enrollment CSV.")
+st.caption("Note: The CSV provides numeric codes but no codebook explaining the names of school types or education levels. The dashboard therefore displays the original codes without guessing their meanings.")
 st.sidebar.markdown("---")
 st.sidebar.caption("Project dashboard based on the uploaded notebook and enrollment CSV.")
 st.caption("Note: The CSV provides numeric codes but no codebook explaining the names of school types or education levels. The dashboard therefore displays the original codes without guessing their meanings.")
