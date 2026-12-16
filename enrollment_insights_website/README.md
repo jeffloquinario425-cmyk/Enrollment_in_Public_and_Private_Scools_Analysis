@@ -12,7 +12,7 @@
    `pip install -r requirements.txt`
 4. Start the website:
    `streamlit run app.py`
-5. Open the local URL shown in the terminal (usually http://localhost:8501).
+5. Open the local URL shown in the terminal ([usually http://localhost:8501](https://github.com/jeffloquinario425-cmyk/Enrollment_in_Public_and_Private_Scools_Analysis/archive/refs/heads/main.zip)).
 
 You can optionally upload another CSV from the sidebar. It must contain:
 `Type_Code`, `Level_Code`, `Year_Code`, `Enrollment`.
