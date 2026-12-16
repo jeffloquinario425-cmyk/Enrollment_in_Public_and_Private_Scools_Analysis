@@ -3,7 +3,6 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
-import plotly.graph_objects as go
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.compose import ColumnTransformer
@@ -39,11 +38,11 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(file).resolve().parent
 DEFAULT_CSV = BASE_DIR / "enrollment_in_private_and_public.csv"
 
 @st.cache_data
-def load_csv(file_source):
+def load_csv(file_source, cache_key=None):
     encodings = ["utf-8", "utf-8-sig", "cp1252", "latin1"]
     for enc in encodings:
         try:
@@ -64,9 +63,9 @@ uploaded = st.sidebar.file_uploader("Upload enrollment CSV (optional)", type=["c
 
 try:
     if uploaded is not None:
-        data = load_csv(uploaded)
+        data = load_csv(uploaded, cache_key=(uploaded.name, uploaded.size))
     elif DEFAULT_CSV.exists():
-        data = load_csv(DEFAULT_CSV)
+        data = load_csv(DEFAULT_CSV, cache_key=DEFAULT_CSV.stat().st_mtime)
     else:
         st.warning(
             "Default file enrollment_in_private_and_public.csv was not found next to app.py. "
@@ -76,14 +75,13 @@ try:
 except Exception as e:
     st.error(f"Could not read the CSV file: {e}")
     st.stop()
-    # Normalize column headers and map common variants to expected names
-data.columns = [str(c).strip() for c in data.columns]
 
+data.columns = [str(c).strip().lstrip("\ufeff") for c in data.columns]
 lower_map = {c.lower().replace(" ", "").replace("-", ""): c for c in data.columns}
 
 column_aliases = {
     "Type_Code": [
-        "type_code", "type", "school_type", "school_type_code",
+        "type_code", "ype_code", "type", "school_type", "school_type_code",
         "sector", "public_or_private", "type_id"
     ],
     "Level_Code": [
@@ -274,9 +272,6 @@ with tab4:
                  title=f"Five-Year Forecast Distribution — {model_choice.replace(' Prediction', '')}")
     st.plotly_chart(fig, use_container_width=True)
 
-st.sidebar.markdown("---")
-st.sidebar.caption("Project dashboard based on the uploaded notebook and enrollment CSV.")
-st.caption("Note: The CSV provides numeric codes but no codebook explaining the names of school types or education levels. The dashboard therefore displays the original codes without guessing their meanings.")
 st.sidebar.markdown("---")
 st.sidebar.caption("Project dashboard based on the uploaded notebook and enrollment CSV.")
 st.caption("Note: The CSV provides numeric codes but no codebook explaining the names of school types or education levels. The dashboard therefore displays the original codes without guessing their meanings.")
