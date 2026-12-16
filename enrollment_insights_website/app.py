@@ -38,6 +38,9 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 from pathlib import Path
+BASE_DIR = Path(file).resolve().parent
+DEFAULT_CSV = BASE_DIR / "enrollment_in_private_and_public.csv"
+
 @st.cache_data
 def load_csv(file_source):
     encodings = ["utf-8", "utf-8-sig", "cp1252", "latin1"]
@@ -45,6 +48,33 @@ def load_csv(file_source):
         try:
             if hasattr(file_source, "seek"):
                 file_source.seek(0)
+            return pd.read_csv(
+                file_source,
+                encoding=enc,
+                sep=None,
+                engine="python",
+                on_bad_lines="warn"
+            )
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("Unable to decode CSV using UTF-8, CP1252, or Latin-1.")
+
+uploaded = st.sidebar.file_uploader("Upload enrollment CSV (optional)", type=["csv"])
+
+try:
+    if uploaded is not None:
+        data = load_csv(uploaded)
+    elif DEFAULT_CSV.exists():
+        data = load_csv(DEFAULT_CSV)
+    else:
+        st.warning(
+            "Default file enrollment_in_private_and_public.csv was not found next to app.py. "
+            "Upload a CSV in the sidebar to continue."
+        )
+        st.stop()
+except Exception as e:
+    st.error(f"Could not read the CSV file: {e}")
+    st.stop()
             return pd.read_csv(
                 file_source,
                 encoding=enc,
