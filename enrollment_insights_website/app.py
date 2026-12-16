@@ -39,7 +39,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-BASE_DIR = Path(file).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_CSV = BASE_DIR / "enrollment_in_private_and_public.csv"
 
 @st.cache_data
