@@ -65,7 +65,18 @@ uploaded = st.sidebar.file_uploader("Upload enrollment CSV (optional)", type=["c
 try:
     if uploaded is not None:
         data = load_csv(uploaded)
-        # Normalize column headers and map common variants to expected names
+    elif DEFAULT_CSV.exists():
+        data = load_csv(DEFAULT_CSV)
+    else:
+        st.warning(
+            "Default file enrollment_in_private_and_public.csv was not found next to app.py. "
+            "Upload a CSV in the sidebar to continue."
+        )
+        st.stop()
+except Exception as e:
+    st.error(f"Could not read the CSV file: {e}")
+    st.stop()
+    # Normalize column headers and map common variants to expected names
 data.columns = [str(c).strip() for c in data.columns]
 
 lower_map = {c.lower().replace(" ", "").replace("-", ""): c for c in data.columns}
@@ -97,17 +108,6 @@ for target_col, aliases in column_aliases.items():
 
 if rename_dict:
     data = data.rename(columns=rename_dict)
-    elif DEFAULT_CSV.exists():
-        data = load_csv(DEFAULT_CSV)
-    else:
-        st.warning(
-            "Default file enrollment_in_private_and_public.csv was not found next to app.py. "
-            "Upload a CSV in the sidebar to continue."
-        )
-        st.stop()
-except Exception as e:
-    st.error(f"Could not read the CSV file: {e}")
-    st.stop()
 
 required = ["Type_Code", "Level_Code", "Year_Code", "Enrollment"]
 missing = [c for c in required if c not in data.columns]
