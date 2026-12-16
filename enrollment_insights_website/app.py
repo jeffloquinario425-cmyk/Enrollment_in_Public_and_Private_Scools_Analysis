@@ -65,6 +65,38 @@ uploaded = st.sidebar.file_uploader("Upload enrollment CSV (optional)", type=["c
 try:
     if uploaded is not None:
         data = load_csv(uploaded)
+        # Normalize column headers and map common variants to expected names
+data.columns = [str(c).strip() for c in data.columns]
+
+lower_map = {c.lower().replace(" ", "").replace("-", ""): c for c in data.columns}
+
+column_aliases = {
+    "Type_Code": [
+        "type_code", "type", "school_type", "school_type_code",
+        "sector", "public_or_private", "type_id"
+    ],
+    "Level_Code": [
+        "level_code", "level", "education_level", "education_level_code",
+        "grade_level", "level_id"
+    ],
+    "Year_Code": [
+        "year_code", "year", "academic_year", "school_year", "sy", "year_id"
+    ],
+    "Enrollment": [
+        "enrollment", "enrolment", "total_enrollment", "students", "count", "value"
+    ],
+}
+
+rename_dict = {}
+for target_col, aliases in column_aliases.items():
+    if target_col not in data.columns:
+        for alias in aliases:
+            if alias in lower_map:
+                rename_dict[lower_map[alias]] = target_col
+                break
+
+if rename_dict:
+    data = data.rename(columns=rename_dict)
     elif DEFAULT_CSV.exists():
         data = load_csv(DEFAULT_CSV)
     else:
